@@ -43,11 +43,11 @@ export default function Navbar() {
           </Link>
         </div>
         <ul className="nav-links">
-          <li><a href="#shop">Shop</a></li>
-          <li><a href="#collections">Collections</a></li>
-          <li><a href="#workshops">Workshops</a></li>
-          <li><a href="#care">Care Guide</a></li>
-          <li><a href="#about">About</a></li>
+          <li><Link to="/shop">Shop</Link></li>
+          <li><a href="/#collections">Collections</a></li>
+          <li><a href="/#workshops">Workshops</a></li>
+          <li><a href="/#care">Care Guide</a></li>
+          <li><a href="/#about">About</a></li>
         </ul>
         <div className="nav-right">
           {isAuthenticated ? (

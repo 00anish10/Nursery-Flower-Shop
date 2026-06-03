@@ -77,8 +77,7 @@ export default function LivingCollection({ plants, loading }: LivingCollectionPr
   }
 
   const handleViewAll = () => {
-    const shopSection = document.getElementById('shop')
-    if (shopSection) shopSection.scrollIntoView({ behavior: 'smooth' })
+    navigate('/shop')
   }
 
   if (loading) {

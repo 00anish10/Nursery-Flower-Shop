@@ -34,13 +34,23 @@ export default function FreshBouquets({ bouquets, loading }: FreshBouquetsProps)
 
   if (bouquets.length === 0) return null
 
+  const displayBouquets = bouquets.slice(0, 4)
+  const total = bouquets.length
+
   return (
     <section className="section bouquets-section reveal" id="bouquets">
-      <div className="section-tag">✦ Fresh from our garden</div>
-      <h2 className="section-title">Handcrafted <span className="italic terra">Bouquets</span></h2>
-      <p className="section-subtitle">Same-day delivery across Kathmandu. Every arrangement tells a story.</p>
+      <div className="section-header-row">
+        <div>
+          <div className="section-tag">✦ Fresh from our garden</div>
+          <h2 className="section-title">Handcrafted <span className="italic terra">Bouquets</span></h2>
+          <p className="section-subtitle">Same-day delivery across Kathmandu. Every arrangement tells a story.</p>
+        </div>
+        <button className="btn btn-outline-sm" onClick={() => navigate('/shop?category=bouquets')}>
+          View All {total} →
+        </button>
+      </div>
       <div className="bouquets-grid">
-        {bouquets.slice(0, 4).map((b) => (
+        {displayBouquets.map((b) => (
           <div key={b.id} className="bouquet-card" tabIndex={0} role="article" aria-label={b.name}>
             <div className="bouquet-card-bg">
               <div className="bouquet-emoji">💐</div>

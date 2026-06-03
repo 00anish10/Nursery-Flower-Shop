@@ -10,13 +10,31 @@ interface DashboardStats {
   lowStock: number
 }
 
+interface AdminCategory {
+  id: number
+  name: string
+  slug: string
+}
+
 interface AdminPlant {
   id: number
   name: string
+  latin_name: string | null
+  category_id: number
+  category_name: string
   price: number
   stock: number
-  category_name: string
-  image_url: string
+  mood: string
+  seasonal_month: string | null
+  is_featured: boolean
+  tags: string[]
+  description: string | null
+  image_svg: string | null
+  care_watering: string | null
+  care_light: string | null
+  care_humidity: string | null
+  care_temp: string | null
+  care_growth: string | null
 }
 
 interface AdminOrder {
@@ -37,6 +55,35 @@ interface AdminContact {
   created_at: string
 }
 
+interface PlantFormData {
+  name: string
+  latin_name: string
+  category_id: number
+  price: number
+  stock: number
+  mood: string
+  seasonal_month: string
+  is_featured: boolean
+  tags: string
+  description: string
+  image_svg: string
+  care_watering: string
+  care_light: string
+  care_humidity: string
+  care_temp: string
+  care_growth: string
+}
+
+const emptyForm: PlantFormData = {
+  name: '', latin_name: '', category_id: 1, price: 0, stock: 0,
+  mood: 'calm', seasonal_month: '', is_featured: false, tags: '',
+  description: '', image_svg: '', care_watering: '', care_light: '',
+  care_humidity: '', care_temp: '', care_growth: '',
+}
+
+const moods = ['calm', 'energetic', 'romantic', 'focus', 'wild']
+const months = ['', 'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
+
 export default function AdminPanel() {
   const { user, logout } = useAuth()
   const [isOpen, setIsOpen] = useState(false)
@@ -44,8 +91,18 @@ export default function AdminPanel() {
   const [contacts, setContacts] = useState<AdminContact[]>([])
   const [plants, setPlants] = useState<AdminPlant[]>([])
   const [orders, setOrders] = useState<AdminOrder[]>([])
+  const [categories, setCategories] = useState<AdminCategory[]>([])
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState<'overview' | 'contacts' | 'plants' | 'orders'>('overview')
+
+  // Plant form modal state
+  const [formOpen, setFormOpen] = useState(false)
+  const [formData, setFormData] = useState<PlantFormData>(emptyForm)
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  // Delete confirmation
+  const [deleteTarget, setDeleteTarget] = useState<AdminPlant | null>(null)
 
   // Listen for toggle event from Navbar
   useEffect(() => {
@@ -54,25 +111,29 @@ export default function AdminPanel() {
     return () => window.removeEventListener('toggle-admin-panel', handler)
   }, [])
 
-  useEffect(() => {
-    if (!isOpen) return
+  const fetchAll = () => {
     setLoading(true)
     Promise.all([
       apiFetch<DashboardStats>('/admin/stats'),
       apiFetch<{ contacts: AdminContact[] }>('/admin/contacts'),
       apiFetch<{ plants: AdminPlant[] }>('/admin/plants'),
       apiFetch<{ orders: AdminOrder[] }>('/admin/orders'),
+      apiFetch<{ categories: AdminCategory[] }>('/admin/categories'),
     ])
-      .then(([statsData, contactsData, plantsData, ordersData]) => {
+      .then(([statsData, contactsData, plantsData, ordersData, catsData]) => {
         setStats(statsData)
         setContacts(contactsData.contacts)
         setPlants(plantsData.plants)
         setOrders(ordersData.orders)
+        setCategories(catsData.categories)
       })
-      .catch((err) => {
-        console.error('Admin data fetch error:', err)
-      })
+      .catch((err) => console.error('Admin data fetch error:', err))
       .finally(() => setLoading(false))
+  }
+
+  useEffect(() => {
+    if (!isOpen) return
+    fetchAll()
   }, [isOpen])
 
   const updateContactStatus = async (id: number, status: string) => {
@@ -83,9 +144,7 @@ export default function AdminPanel() {
         headers: { 'Content-Type': 'application/json' },
       })
       setContacts(prev => prev.map(c => c.id === id ? { ...c, status } : c))
-    } catch (err) {
-      console.error('Failed to update contact status:', err)
-    }
+    } catch (err) { console.error('Failed to update contact status:', err) }
   }
 
   const updateOrderStatus = async (id: number, status: string) => {
@@ -96,8 +155,79 @@ export default function AdminPanel() {
         headers: { 'Content-Type': 'application/json' },
       })
       setOrders(prev => prev.map(o => o.id === id ? { ...o, status } : o))
+    } catch (err) { console.error('Failed to update order status:', err) }
+  }
+
+  // Plant CRUD
+  const openAddForm = () => {
+    setFormData(emptyForm)
+    setEditingId(null)
+    setFormOpen(true)
+  }
+
+  const openEditForm = (plant: AdminPlant) => {
+    setFormData({
+      name: plant.name,
+      latin_name: plant.latin_name || '',
+      category_id: plant.category_id,
+      price: Number(plant.price),
+      stock: plant.stock,
+      mood: plant.mood || 'calm',
+      seasonal_month: plant.seasonal_month || '',
+      is_featured: plant.is_featured,
+      tags: (plant.tags || []).join(', '),
+      description: plant.description || '',
+      image_svg: plant.image_svg || '',
+      care_watering: plant.care_watering || '',
+      care_light: plant.care_light || '',
+      care_humidity: plant.care_humidity || '',
+      care_temp: plant.care_temp || '',
+      care_growth: plant.care_growth || '',
+    })
+    setEditingId(plant.id)
+    setFormOpen(true)
+  }
+
+  const savePlant = async () => {
+    setSaving(true)
+    try {
+      const body = {
+        ...formData,
+        tags: formData.tags.split(',').map(t => t.trim()).filter(Boolean),
+        seasonal_month: formData.seasonal_month || null,
+        is_featured: formData.is_featured,
+      }
+      if (editingId) {
+        await apiFetch(`/admin/plants/${editingId}`, {
+          method: 'PUT',
+          body: JSON.stringify(body),
+          headers: { 'Content-Type': 'application/json' },
+        })
+      } else {
+        await apiFetch('/admin/plants', {
+          method: 'POST',
+          body: JSON.stringify(body),
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      setFormOpen(false)
+      fetchAll()
     } catch (err) {
-      console.error('Failed to update order status:', err)
+      console.error('Failed to save plant:', err)
+      alert('Failed to save plant. Check console for details.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return
+    try {
+      await apiFetch(`/admin/plants/${deleteTarget.id}`, { method: 'DELETE' })
+      setDeleteTarget(null)
+      fetchAll()
+    } catch (err: any) {
+      alert(err.message || 'Failed to delete plant')
     }
   }
 
@@ -206,6 +336,10 @@ export default function AdminPanel() {
 
           {activeTab === 'plants' && (
             <div className="admin-table-wrap">
+              <div className="admin-table-toolbar">
+                <span className="admin-table-count">{plants.length} products</span>
+                <button className="admin-btn-primary" onClick={openAddForm}>+ Add Plant / Bouquet</button>
+              </div>
               {loading ? (
                 <p className="admin-empty">Loading plants...</p>
               ) : (
@@ -216,6 +350,8 @@ export default function AdminPanel() {
                       <th>Category</th>
                       <th>Price</th>
                       <th>Stock</th>
+                      <th>Featured</th>
+                      <th>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -223,8 +359,15 @@ export default function AdminPanel() {
                       <tr key={p.id} className={p.stock < 10 ? 'admin-row-warn' : ''}>
                         <td>{p.name}</td>
                         <td>{p.category_name}</td>
-                        <td>NPR {p.price.toLocaleString()}</td>
+                        <td>NPR {Number(p.price).toLocaleString()}</td>
                         <td>{p.stock} {p.stock < 10 && '⚠️'}</td>
+                        <td>{p.is_featured ? '⭐' : '-'}</td>
+                        <td>
+                          <div className="admin-row-actions">
+                            <button className="admin-row-btn" onClick={() => openEditForm(p)} title="Edit">✏️</button>
+                            <button className="admin-row-btn admin-row-btn--danger" onClick={() => setDeleteTarget(p)} title="Delete">🗑️</button>
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -260,11 +403,7 @@ export default function AdminPanel() {
                         <td><span className={`admin-order-status admin-order-status--${o.status}`}>{o.status}</span></td>
                         <td>{new Date(o.order_date).toLocaleDateString()}</td>
                         <td>
-                          <select
-                            className="admin-status-select"
-                            value={o.status}
-                            onChange={(e) => updateOrderStatus(o.id, e.target.value)}
-                          >
+                          <select className="admin-status-select" value={o.status} onChange={(e) => updateOrderStatus(o.id, e.target.value)}>
                             <option value="pending">Pending</option>
                             <option value="confirmed">Confirmed</option>
                             <option value="processing">Processing</option>
@@ -281,6 +420,128 @@ export default function AdminPanel() {
             </div>
           )}
         </div>
+
+        {/* Plant Form Modal */}
+        {formOpen && (
+          <div className="admin-modal-overlay" onClick={() => setFormOpen(false)}>
+            <div className="admin-modal" onClick={e => e.stopPropagation()}>
+              <div className="admin-modal-header">
+                <h3>{editingId ? 'Edit Plant / Bouquet' : 'Add Plant / Bouquet'}</h3>
+                <button className="admin-modal-close" onClick={() => setFormOpen(false)}>✕</button>
+              </div>
+              <div className="admin-modal-body">
+                <div className="admin-form-row">
+                  <label>Name *</label>
+                  <input value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} placeholder="e.g. Classic Rose Bouquet" />
+                </div>
+                <div className="admin-form-row">
+                  <label>Latin Name</label>
+                  <input value={formData.latin_name} onChange={e => setFormData({ ...formData, latin_name: e.target.value })} placeholder="e.g. Rosa hybrida" />
+                </div>
+                <div className="admin-form-row">
+                  <label>Category *</label>
+                  <select value={formData.category_id} onChange={e => setFormData({ ...formData, category_id: Number(e.target.value) })}>
+                    {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                </div>
+                <div className="admin-form-row admin-form-row--half">
+                  <div>
+                    <label>Price (NPR) *</label>
+                    <input type="number" min={1} value={formData.price} onChange={e => setFormData({ ...formData, price: Number(e.target.value) })} />
+                  </div>
+                  <div>
+                    <label>Stock *</label>
+                    <input type="number" min={0} value={formData.stock} onChange={e => setFormData({ ...formData, stock: Number(e.target.value) })} />
+                  </div>
+                </div>
+                <div className="admin-form-row admin-form-row--half">
+                  <div>
+                    <label>Mood</label>
+                    <select value={formData.mood} onChange={e => setFormData({ ...formData, mood: e.target.value })}>
+                      {moods.map(m => <option key={m} value={m}>{m}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label>Seasonal Month</label>
+                    <select value={formData.seasonal_month} onChange={e => setFormData({ ...formData, seasonal_month: e.target.value })}>
+                      {months.map(m => <option key={m} value={m}>{m ? m.charAt(0).toUpperCase() + m.slice(1) : 'None'}</option>)}
+                    </select>
+                  </div>
+                </div>
+                <div className="admin-form-row">
+                  <label className="admin-form-checkbox">
+                    <input type="checkbox" checked={formData.is_featured} onChange={e => setFormData({ ...formData, is_featured: e.target.checked })} />
+                    Featured product
+                  </label>
+                </div>
+                <div className="admin-form-row">
+                  <label>Tags (comma-separated)</label>
+                  <input value={formData.tags} onChange={e => setFormData({ ...formData, tags: e.target.value })} placeholder="e.g. Roses, Best Seller, Gift" />
+                </div>
+                <div className="admin-form-row">
+                  <label>Description</label>
+                  <textarea value={formData.description} onChange={e => setFormData({ ...formData, description: e.target.value })} rows={3} placeholder="Product description..." />
+                </div>
+                <div className="admin-form-row">
+                  <label>Image SVG / Emoji</label>
+                  <input value={formData.image_svg} onChange={e => setFormData({ ...formData, image_svg: e.target.value })} placeholder="🌹 or SVG markup" />
+                </div>
+                <div className="admin-form-row admin-form-row--half">
+                  <div>
+                    <label>Care: Watering</label>
+                    <input value={formData.care_watering} onChange={e => setFormData({ ...formData, care_watering: e.target.value })} placeholder="Moderate" />
+                  </div>
+                  <div>
+                    <label>Care: Light</label>
+                    <input value={formData.care_light} onChange={e => setFormData({ ...formData, care_light: e.target.value })} placeholder="Bright Indirect" />
+                  </div>
+                </div>
+                <div className="admin-form-row admin-form-row--half">
+                  <div>
+                    <label>Care: Humidity</label>
+                    <input value={formData.care_humidity} onChange={e => setFormData({ ...formData, care_humidity: e.target.value })} placeholder="Medium (40-60%)" />
+                  </div>
+                  <div>
+                    <label>Care: Temperature</label>
+                    <input value={formData.care_temp} onChange={e => setFormData({ ...formData, care_temp: e.target.value })} placeholder="18-28°C" />
+                  </div>
+                </div>
+                <div className="admin-form-row">
+                  <label>Care: Growth Rate</label>
+                  <input value={formData.care_growth} onChange={e => setFormData({ ...formData, care_growth: e.target.value })} placeholder="Moderate" />
+                </div>
+              </div>
+              <div className="admin-modal-footer">
+                <button className="admin-modal-cancel" onClick={() => setFormOpen(false)}>Cancel</button>
+                <button className="admin-btn-primary" onClick={savePlant} disabled={saving || !formData.name || !formData.price}>
+                  {saving ? 'Saving...' : editingId ? 'Update Product' : 'Create Product'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Delete Confirmation */}
+        {deleteTarget && (
+          <div className="admin-modal-overlay" onClick={() => setDeleteTarget(null)}>
+            <div className="admin-modal admin-modal--small" onClick={e => e.stopPropagation()}>
+              <div className="admin-modal-header">
+                <h3>Delete "{deleteTarget.name}"?</h3>
+                <button className="admin-modal-close" onClick={() => setDeleteTarget(null)}>✕</button>
+              </div>
+              <div className="admin-modal-body">
+                <p>This action cannot be undone. This product will be permanently removed.</p>
+                {deleteTarget.stock > 0 && (
+                  <p className="admin-delete-warn">⚠️ This product has {deleteTarget.stock} items in stock.</p>
+                )}
+              </div>
+              <div className="admin-modal-footer">
+                <button className="admin-modal-cancel" onClick={() => setDeleteTarget(null)}>Cancel</button>
+                <button className="admin-btn-danger" onClick={confirmDelete}>Delete Permanently</button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )

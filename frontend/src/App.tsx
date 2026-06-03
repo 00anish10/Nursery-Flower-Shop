@@ -23,6 +23,7 @@ import BackToTop from './components/BackToTop'
 import FreshBouquets from './components/FreshBouquets'
 import LoginPage from './components/LoginPage'
 import RegisterPage from './components/RegisterPage'
+import ShopPage from './components/ShopPage'
 import AccountProfile from './components/AccountProfile'
 import AccountOrders from './components/AccountOrders'
 
@@ -39,20 +40,21 @@ function HomePage() {
   const fetchData = useCallback(async () => {
     setLoading(true)
     try {
-      const [p, f, w, r, pl, b] = await Promise.all([
+      const [p, f, w, r, pl, bouquetsData, giftData] = await Promise.all([
         apiFetch<{ plants: Plant[] }>('/plants?limit=50').then((d) => d.plants),
         apiFetch<Plant[]>('/plants/featured'),
         apiFetch<Workshop[]>('/workshops/upcoming'),
         apiFetch<Review[]>('/reviews'),
         apiFetch<SubscriptionPlan[]>('/subscriptions/plans'),
-        apiFetch<Plant[]>('/plants?category=bouquets&limit=20').then((d: any) => d.plants || []),
+        apiFetch<{ plants: Plant[] }>('/plants?category=bouquets&limit=50').then((d) => d.plants || []),
+        apiFetch<{ plants: Plant[] }>('/plants?category=gift-sets&limit=50').then((d) => d.plants || []),
       ])
       setPlants(p)
       setFeatured(f)
       setWorkshops(w)
       setReviews(r)
       setPlans(pl)
-      setBouquets(b)
+      setBouquets([...bouquetsData, ...giftData])
 
       const counts: Record<string, number> = {}
       p.forEach((plant) => {
@@ -133,6 +135,7 @@ export default function App() {
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/shop" element={<ShopPage />} />
             <Route path="/account/profile" element={<AccountProfile />} />
             <Route path="/account/orders" element={<AccountOrders />} />
             <Route path="*" element={<HomePage />} />
