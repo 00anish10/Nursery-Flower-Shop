@@ -1,0 +1,121 @@
+import { useState, useRef, useEffect } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { useCart } from '../hooks/CartContext'
+import { useAuth } from '../hooks/AuthContext'
+import MobileMenu from './MobileMenu'
+import CartDrawer from './CartDrawer'
+import AdminPanel from './AdminPanel'
+
+export default function Navbar() {
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const [cartOpen, setCartOpen] = useState(false)
+  const [dropdownOpen, setDropdownOpen] = useState(false)
+  const { count } = useCart()
+  const { isAuthenticated, user, isAdmin, logout } = useAuth()
+  const navigate = useNavigate()
+  const dropdownRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
+
+  return (
+    <>
+      <nav className="navbar" role="navigation" aria-label="Main navigation">
+        <div className="nav-left">
+          <button
+            className="hamburger"
+            onClick={() => setMobileOpen(true)}
+            aria-label="Open menu"
+          >
+            <span className="hamburger-line" />
+            <span className="hamburger-line" />
+            <span className="hamburger-line" />
+          </button>
+          <Link to="/" className="nav-logo">
+            Bloom<span className="nav-logo-amp">&</span>Roots
+          </Link>
+        </div>
+        <ul className="nav-links">
+          <li><a href="#shop">Shop</a></li>
+          <li><a href="#collections">Collections</a></li>
+          <li><a href="#workshops">Workshops</a></li>
+          <li><a href="#care">Care Guide</a></li>
+          <li><a href="#about">About</a></li>
+        </ul>
+        <div className="nav-right">
+          {isAuthenticated ? (
+            <div className="nav-user-wrapper" ref={dropdownRef}>
+              <button
+                className="nav-user-btn"
+                onClick={() => setDropdownOpen(!dropdownOpen)}
+                aria-label="User menu"
+                aria-expanded={dropdownOpen}
+              >
+                <span className="nav-user-avatar">
+                  {user?.name?.charAt(0) || '?'}
+                </span>
+                <span className="nav-user-name">{user?.name?.split(' ')[0]}</span>
+                {isAdmin && <span className="nav-admin-badge">Admin</span>}
+              </button>
+              {dropdownOpen && (
+                <div className="nav-dropdown">
+                  <div className="nav-dropdown-header">
+                    <strong>{user?.name}</strong>
+                    <span>{user?.email}</span>
+                  </div>
+                  <div className="nav-dropdown-items">
+                    <button className="nav-dropdown-item" onClick={() => { setDropdownOpen(false); navigate('/account/profile') }}>
+                      👤 My Profile
+                    </button>
+                    <button className="nav-dropdown-item" onClick={() => { setDropdownOpen(false); navigate('/account/orders') }}>
+                      📦 My Orders
+                    </button>
+                    <button className="nav-dropdown-item" onClick={() => { setDropdownOpen(false); navigate('/account/subscriptions') }}>
+                      🌱 My Subscriptions
+                    </button>
+                    {isAdmin && (
+                      <button className="nav-dropdown-item admin-item" onClick={() => { setDropdownOpen(false); window.dispatchEvent(new CustomEvent('toggle-admin-panel')) }}>
+                        🔧 Admin Panel
+                      </button>
+                    )}
+                  </div>
+                  <div className="nav-dropdown-footer">
+                    <button
+                      className="nav-dropdown-logout"
+                      onClick={() => { logout(); setDropdownOpen(false); navigate('/') }}
+                    >
+                      Sign Out
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <Link to="/login" className="nav-signin" aria-label="Sign in">
+              Sign In
+            </Link>
+          )}
+          <button
+            className="nav-cart"
+            onClick={() => setCartOpen(true)}
+            aria-label={`Shopping cart with ${count} items`}
+          >
+            🛒 <span className="nav-cart-text">Cart</span>
+            {count > 0 && <span className="cart-badge">{count}</span>}
+          </button>
+        </div>
+      </nav>
+
+      <MobileMenu isOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
+      <CartDrawer isOpen={cartOpen} onClose={() => setCartOpen(false)} />
+      {isAdmin && <AdminPanel />}
+    </>
+  )
+}

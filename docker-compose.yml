@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: bloom_roots_db
+    environment:
+      POSTGRES_DB: bloom_roots
+      POSTGRES_USER: anishshrestha
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backend/src/database/init.sql:/docker-entrypoint-initdb.d/init.sql
+
+volumes:
+  pgdata:
