@@ -51,6 +51,12 @@ router.post(
         return res.status(401).json({ error: 'Invalid email or password' });
       }
       const user = result.rows[0];
+
+      // Check ban status
+      if (user.is_banned) {
+        return res.status(403).json({ error: 'Your account has been suspended. Contact support for assistance.' });
+      }
+
       const valid = await bcrypt.compare(password, user.password_hash);
       if (!valid) {
         return res.status(401).json({ error: 'Invalid email or password' });
@@ -71,16 +77,64 @@ router.get('/me', authMiddleware, async (req: Request, res: Response) => {
   try {
     const user = (req as any).user;
     const result = await pool.query(
-      'SELECT id, name, email, phone, role, created_at FROM users WHERE id = $1',
+      'SELECT id, name, email, phone, role, is_banned, created_at FROM users WHERE id = $1',
       [user.userId]
     );
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'User not found' });
     }
+    if (result.rows[0].is_banned) {
+      return res.status(403).json({ error: 'Account suspended' });
+    }
     res.json(result.rows[0]);
   } catch (err) {
     console.error('Profile error:', err);
     res.status(500).json({ error: 'Failed to fetch profile' });
+  }
+});
+
+// Update profile (name, phone)
+router.put(
+  '/profile',
+  authMiddleware,
+  validate([
+    body('name').optional().trim().notEmpty().withMessage('Name cannot be empty'),
+    body('phone').optional().trim(),
+  ]),
+  async (req: Request, res: Response) => {
+    try {
+      const user = (req as any).user;
+      const { name, phone } = req.body;
+      const result = await pool.query(
+        `UPDATE users SET
+          name = COALESCE(NULLIF($1, ''), name),
+          phone = COALESCE(NULLIF($2, ''), phone)
+         WHERE id = $3
+         RETURNING id, name, email, phone, role, created_at`,
+        [name, phone, user.userId]
+      );
+      if (result.rows.length === 0) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+      res.json(result.rows[0]);
+    } catch (err) {
+      console.error('Profile update error:', err);
+      res.status(500).json({ error: 'Failed to update profile' });
+    }
+  }
+);
+
+// Get list of users for customer-facing features (no auth needed for basic info)
+router.get('/users/:id', async (req: Request, res: Response) => {
+  try {
+    const result = await pool.query(
+      'SELECT id, name, role, created_at FROM users WHERE id = $1',
+      [req.params.id]
+    );
+    if (result.rows.length === 0) return res.status(404).json({ error: 'User not found' });
+    res.json(result.rows[0]);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch user' });
   }
 });
 

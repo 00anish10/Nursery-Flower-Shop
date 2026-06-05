@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { Plant } from '../hooks/types'
 import { useCart } from '../hooks/CartContext'
 import { useAuth } from '../hooks/AuthContext'
@@ -63,17 +64,19 @@ function PlantSvg({ name, index }: { name: string; index: number }) {
 }
 
 export default function LivingCollection({ plants, loading }: LivingCollectionProps) {
+  const [addedIds, setAddedIds] = useState<Set<number>>(new Set())
   const totalCount = plants.length > 0 ? Math.max(plants.length * 60, 840) : 840
   const { addToCart } = useCart()
   const { isAuthenticated } = useAuth()
   const navigate = useNavigate()
 
-  const handleAddToCart = (plantId: number) => {
-    if (!isAuthenticated) {
-      navigate('/login', { state: { from: '/collection' } })
-      return
-    }
-    addToCart(plantId)
+  const handleAddToCart = async (plantId: number) => {
+    if (!isAuthenticated) { navigate('/login', { state: { from: '/' } }); return }
+    try {
+      await addToCart(plantId)
+      setAddedIds((prev) => new Set(prev).add(plantId))
+      setTimeout(() => setAddedIds((prev) => { const next = new Set(prev); next.delete(plantId); return next }), 1500)
+    } catch {}
   }
 
   const handleViewAll = () => {
@@ -132,14 +135,14 @@ export default function LivingCollection({ plants, loading }: LivingCollectionPr
         </div>
         <button className="btn btn-outline-sm" onClick={handleViewAll}>View All {totalCount}+ →</button>
       </div>
-      <div className="living-grid">
+      <div className="living-grid reveal-stagger">
         {plants.slice(0, 4).map((plant, i) => {
           const isLarge = i === 0
           return (
             <div
               key={plant.id}
-              className={`plant-card${isLarge ? ' large' : ''}`}
-              tabIndex={0}
+              className={`plant-card${isLarge ? ' large' : ''} reveal`}
+              style={{ '--i': i } as React.CSSProperties}
               role="article"
               aria-label={`${plant.name} - ${plant.latin_name || ''} - NPR ${plant.price?.toLocaleString() || 'N/A'}`}
             >
@@ -160,11 +163,11 @@ export default function LivingCollection({ plants, loading }: LivingCollectionPr
                     NPR {plant.price?.toLocaleString() || 'N/A'}
                   </span>
                   <button
-                    className="plant-add"
+                    className={`plant-add${addedIds.has(plant.id) ? ' added' : ''}`}
                     aria-label={`Add ${plant.name} to cart`}
                     onClick={() => handleAddToCart(plant.id)}
                   >
-                    +
+                    {addedIds.has(plant.id) ? '✓' : '+'}
                   </button>
                 </div>
               </div>

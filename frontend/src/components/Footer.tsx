@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom'
+
 const SOCIALS = [
   { icon: '📷', label: 'Instagram', href: '#' },
   { icon: '🐦', label: 'Twitter', href: '#' },
@@ -31,9 +33,9 @@ const FOOTER_COLUMNS = [
     links: [
       { label: 'About Us', href: '#about' },
       { label: 'Our Nursery', href: '#about' },
-      { label: 'Sustainability', href: '#' },
-      { label: 'Careers', href: '#' },
-      { label: 'Contact', href: '#' },
+      { label: 'Sustainability', href: '/info/sustainability' },
+      { label: 'Careers', href: '/info/careers' },
+      { label: 'Contact', href: '/info/contact' },
     ],
   },
 ]
@@ -75,15 +77,17 @@ export default function Footer() {
             <ul className="footer-links">
               {col.links.map((link, j) => (
                 <li key={j}>
-                  <a href={link.href} onClick={(e) => {
-                    if (link.href.startsWith('#')) {
+                  {link.href.startsWith('/') ? (
+                    <Link to={link.href}>{link.label}</Link>
+                  ) : (
+                    <a href={link.href} onClick={(e) => {
                       e.preventDefault()
                       const el = document.querySelector(link.href)
                       if (el) el.scrollIntoView({ behavior: 'smooth' })
-                    }
-                  }}>
-                    {link.label}
-                  </a>
+                    }}>
+                      {link.label}
+                    </a>
+                  )}
                 </li>
               ))}
             </ul>
@@ -92,7 +96,13 @@ export default function Footer() {
       </div>
       <div className="footer-bottom">
         <span>© {year} Bloom & Roots. Crafted with 🌿 in Kathmandu.</span>
-        <span>Privacy · Terms · Shipping Policy</span>
+        <span>
+          <Link to="/info/privacy">Privacy</Link>
+          {' · '}
+          <Link to="/info/terms">Terms</Link>
+          {' · '}
+          <Link to="/info/shipping">Shipping Policy</Link>
+        </span>
       </div>
     </footer>
   )

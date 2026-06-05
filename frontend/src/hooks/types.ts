@@ -77,6 +77,8 @@ export interface User {
   name: string
   email: string
   role: string
+  phone?: string
+  created_at?: string
 }
 
 export interface AuthResponse {

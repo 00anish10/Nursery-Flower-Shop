@@ -48,7 +48,9 @@ CREATE TABLE IF NOT EXISTS users (
   email VARCHAR(255) UNIQUE NOT NULL,
   phone VARCHAR(20),
   password_hash VARCHAR(255) NOT NULL,
-  role VARCHAR(20) DEFAULT 'customer' CHECK (role IN ('customer', 'admin')),
+  role VARCHAR(20) DEFAULT 'customer' CHECK (role IN ('customer', 'admin', 'super_admin')),
+  is_banned BOOLEAN DEFAULT false,
+  banned_at TIMESTAMP,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -74,6 +76,9 @@ CREATE TABLE IF NOT EXISTS orders (
   total DECIMAL(10,2) CHECK (total >= 0),
   status VARCHAR(50) DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled')),
   shipping_address_id INTEGER REFERENCES addresses(id),
+  payment_method VARCHAR(20) DEFAULT 'cod',
+  payment_status VARCHAR(20) DEFAULT 'pending',
+  khalti_transaction_id VARCHAR(255),
   order_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -113,7 +118,10 @@ CREATE TABLE IF NOT EXISTS user_subscriptions (
   plan_id INTEGER REFERENCES subscription_plans(id),
   start_date DATE DEFAULT CURRENT_DATE,
   next_delivery DATE,
-  status VARCHAR(50) DEFAULT 'active' CHECK (status IN ('active', 'paused', 'cancelled', 'expired')),
+  payment_method VARCHAR(20) DEFAULT 'cod',
+  payment_status VARCHAR(20) DEFAULT 'pending',
+  khalti_transaction_id VARCHAR(255),
+  status VARCHAR(50) DEFAULT 'active' CHECK (status IN ('active', 'paused', 'cancelled', 'expired', 'pending')),
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   cancelled_at TIMESTAMP
 );
@@ -201,3 +209,20 @@ CREATE TABLE IF NOT EXISTS newsletters (
 );
 
 CREATE INDEX idx_newsletters_email ON newsletters(email);
+
+-- Audit log for tracking admin actions
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  user_email VARCHAR(255),
+  action VARCHAR(100) NOT NULL,
+  entity_type VARCHAR(50),
+  entity_id INTEGER,
+  details JSONB,
+  ip_address VARCHAR(45),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_audit_logs_user ON audit_logs(user_id);
+CREATE INDEX idx_audit_logs_action ON audit_logs(action);
+CREATE INDEX idx_audit_logs_created ON audit_logs(created_at);

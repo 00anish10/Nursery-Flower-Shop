@@ -28,13 +28,14 @@ export default function BloomTimeline({ currentMonth }: BloomTimelineProps) {
           Currently showing: <strong>{MONTHS.find((m) => m.index === currentMonth)?.month || 'Seasonal highlights'}</strong>
         </span>
       </p>
-      <div className="timeline-container" role="list" aria-label="Seasonal bloom timeline">
-        {MONTHS.map((m) => {
+      <div className="timeline-container reveal-stagger" role="list" aria-label="Seasonal bloom timeline">
+        {MONTHS.map((m, i) => {
           const isActive = m.index === currentMonth
           return (
             <div
               key={m.month}
-              className={`timeline-item${isActive ? ' active' : ''}`}
+              className={`timeline-item${isActive ? ' active' : ''} reveal`}
+              style={{ '--i': i } as React.CSSProperties}
               role="listitem"
               aria-current={isActive ? 'true' : undefined}
               tabIndex={0}

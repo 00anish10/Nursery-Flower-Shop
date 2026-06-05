@@ -10,10 +10,17 @@ export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [cartOpen, setCartOpen] = useState(false)
   const [dropdownOpen, setDropdownOpen] = useState(false)
+  const [scrolled, setScrolled] = useState(false)
   const { count } = useCart()
-  const { isAuthenticated, user, isAdmin, logout } = useAuth()
+  const { isAuthenticated, user, isAdmin, isSuperAdmin, logout } = useAuth()
   const navigate = useNavigate()
   const dropdownRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const handleScroll = () => setScrolled(window.scrollY > 60)
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    return () => window.removeEventListener('scroll', handleScroll)
+  }, [])
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -25,9 +32,15 @@ export default function Navbar() {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
+  useEffect(() => {
+    const handleCartAdd = () => setCartOpen(true)
+    window.addEventListener('cart:item-added', handleCartAdd)
+    return () => window.removeEventListener('cart:item-added', handleCartAdd)
+  }, [])
+
   return (
     <>
-      <nav className="navbar" role="navigation" aria-label="Main navigation">
+      <nav className={`navbar${scrolled ? ' navbar-scrolled' : ''}`} role="navigation" aria-label="Main navigation">
         <div className="nav-left">
           <button
             className="hamburger"
@@ -62,7 +75,7 @@ export default function Navbar() {
                   {user?.name?.charAt(0) || '?'}
                 </span>
                 <span className="nav-user-name">{user?.name?.split(' ')[0]}</span>
-                {isAdmin && <span className="nav-admin-badge">Admin</span>}
+                {isAdmin && <span className="nav-admin-badge">{isSuperAdmin ? 'Super Admin' : 'Admin'}</span>}
               </button>
               {dropdownOpen && (
                 <div className="nav-dropdown">
@@ -102,19 +115,21 @@ export default function Navbar() {
               Sign In
             </Link>
           )}
-          <button
-            className="nav-cart"
-            onClick={() => setCartOpen(true)}
-            aria-label={`Shopping cart with ${count} items`}
-          >
-            🛒 <span className="nav-cart-text">Cart</span>
-            {count > 0 && <span className="cart-badge">{count}</span>}
-          </button>
+          {!isAdmin && (
+            <button
+              className="nav-cart"
+              onClick={() => setCartOpen(true)}
+              aria-label={`Shopping cart with ${count} items`}
+            >
+              🛒 <span className="nav-cart-text">Cart</span>
+              {count > 0 && <span className="cart-badge">{count}</span>}
+            </button>
+          )}
         </div>
       </nav>
 
       <MobileMenu isOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
-      <CartDrawer isOpen={cartOpen} onClose={() => setCartOpen(false)} />
+      {!isAdmin && <CartDrawer isOpen={cartOpen} onClose={() => setCartOpen(false)} />}
       {isAdmin && <AdminPanel />}
     </>
   )

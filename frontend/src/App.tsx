@@ -24,8 +24,11 @@ import FreshBouquets from './components/FreshBouquets'
 import LoginPage from './components/LoginPage'
 import RegisterPage from './components/RegisterPage'
 import ShopPage from './components/ShopPage'
+import CheckoutPage from './components/CheckoutPage'
 import AccountProfile from './components/AccountProfile'
 import AccountOrders from './components/AccountOrders'
+import AccountSubscriptions from './components/AccountSubscriptions'
+import InfoPage, { PAGE_CONTENT } from './components/InfoPage'
 
 function HomePage() {
   const [plants, setPlants] = useState<Plant[]>([])
@@ -36,6 +39,7 @@ function HomePage() {
   const [moodCounts, setMoodCounts] = useState<Record<string, number>>({})
   const [bouquets, setBouquets] = useState<Plant[]>([])
   const [loading, setLoading] = useState(true)
+  const [homeError, setHomeError] = useState('')
 
   const fetchData = useCallback(async () => {
     setLoading(true)
@@ -64,6 +68,7 @@ function HomePage() {
       setMoodCounts(counts)
     } catch (err) {
       console.error('HomePage data fetch error:', err)
+      setHomeError(err instanceof Error ? err.message : 'Failed to load data')
     } finally {
       setLoading(false)
     }
@@ -72,7 +77,7 @@ function HomePage() {
   useEffect(() => { fetchData() }, [fetchData])
 
   useEffect(() => {
-    const revealElements = document.querySelectorAll('.reveal')
+    const animationSelectors = '.reveal, .reveal-left, .reveal-right, .reveal-scale'
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -81,7 +86,7 @@ function HomePage() {
       },
       { threshold: 0.12 }
     )
-    revealElements.forEach((el) => observer.observe(el))
+    document.querySelectorAll(animationSelectors).forEach((el) => observer.observe(el))
 
     const careObserver = new IntersectionObserver(
       (entries) => {
@@ -95,18 +100,23 @@ function HomePage() {
           }
         })
       },
-      { threshold: 0.3 }
+      { threshold: 0.25 }
     )
     const careSection = document.getElementById('care-dna')
     if (careSection) careObserver.observe(careSection)
 
     return () => { observer.disconnect(); careObserver.disconnect() }
-  }, [])
+  }, [loading])
 
   return (
     <>
       <CustomCursor />
       <Navbar />
+      {homeError && (
+        <div style={{ background: 'var(--terra)', color: '#fff', textAlign: 'center', padding: '12px 24px', fontSize: 14 }}>
+          ⚠️ {homeError}
+        </div>
+      )}
       <div id="hero"><Hero /></div>
       <MarqueeStrip />
       <div id="shop">
@@ -136,8 +146,13 @@ export default function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/shop" element={<ShopPage />} />
+            <Route path="/checkout" element={<CheckoutPage />} />
             <Route path="/account/profile" element={<AccountProfile />} />
             <Route path="/account/orders" element={<AccountOrders />} />
+            <Route path="/account/subscriptions" element={<AccountSubscriptions />} />
+            {Object.entries(PAGE_CONTENT).map(([slug, page]) => (
+              <Route key={slug} path={`/info/${slug}`} element={<InfoPage title={page.title} content={page.content} />} />
+            ))}
             <Route path="*" element={<HomePage />} />
           </Routes>
         </CartProvider>

@@ -1,8 +1,6 @@
 import { useCart } from '../hooks/CartContext'
 import { useAuth } from '../hooks/AuthContext'
 import { useNavigate } from 'react-router-dom'
-import { apiFetch } from '../hooks/useApi'
-import { useState } from 'react'
 
 interface CartDrawerProps {
   isOpen: boolean
@@ -10,28 +8,18 @@ interface CartDrawerProps {
 }
 
 export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
-  const { items, total, count, loading, updateQuantity, removeItem, refetch } = useCart()
+  const { items, total, count, loading, updateQuantity, removeItem } = useCart()
   const { isAuthenticated } = useAuth()
   const navigate = useNavigate()
-  const [checkingOut, setCheckingOut] = useState(false)
 
-  const handleCheckout = async () => {
+  const handleProceedToCheckout = () => {
     if (!isAuthenticated) {
       onClose()
-      navigate('/login', { state: { from: '/cart' } })
+      navigate('/login', { state: { from: '/checkout' } })
       return
     }
-    setCheckingOut(true)
-    try {
-      await apiFetch('/orders', { method: 'POST', body: JSON.stringify({ items: items.map((i) => ({ plant_id: i.plant_id, quantity: i.quantity })) }) })
-      await refetch()
-      onClose()
-      alert('Order placed! Check your orders for details.')
-    } catch (err: any) {
-      alert(err.message || 'Checkout failed. Please try again.')
-    } finally {
-      setCheckingOut(false)
-    }
+    onClose()
+    navigate('/checkout')
   }
 
   if (!isOpen) return null
@@ -47,8 +35,10 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
             <span className="close-icon" />
           </button>
         </div>
+
         <div className="cart-body">
           {loading && <div className="cart-loading">Loading cart...</div>}
+
           {!loading && items.length === 0 && (
             <div className="cart-empty">
               <span className="cart-empty-icon">🌿</span>
@@ -56,6 +46,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
               <p className="cart-empty-sub">Add some plants to get started!</p>
             </div>
           )}
+
           {!loading && items.length > 0 && (
             <ul className="cart-items">
               {items.map((item) => (
@@ -95,14 +86,15 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
             </ul>
           )}
         </div>
-        {items.length > 0 && (
+
+        {!loading && items.length > 0 && (
           <div className="cart-footer">
             <div className="cart-total-row">
               <span>Total</span>
               <span className="cart-total-amount">NPR {total.toLocaleString()}</span>
             </div>
-            <button className="btn btn-primary cart-checkout" onClick={handleCheckout} disabled={checkingOut}>
-              {checkingOut ? 'Processing...' : 'Checkout →'}
+            <button className="btn btn-primary cart-checkout" onClick={handleProceedToCheckout}>
+              Proceed to Checkout →
             </button>
           </div>
         )}

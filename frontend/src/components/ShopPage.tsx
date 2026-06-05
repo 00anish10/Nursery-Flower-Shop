@@ -36,17 +36,26 @@ export default function ShopPage() {
   const [loading, setLoading] = useState(true)
   const [activeCategory, setActiveCategory] = useState(searchParams.get('category') || '')
   const [search, setSearch] = useState(searchParams.get('search') || '')
+  const [debouncedSearch, setDebouncedSearch] = useState(search)
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
   const [total, setTotal] = useState(0)
   const [sort, setSort] = useState('name')
   const [order, setOrder] = useState('asc')
   const [moodFilter, setMoodFilter] = useState('')
+  const [error, setError] = useState('')
+  const [addedIds, setAddedIds] = useState<Set<number>>(new Set())
 
-  const limit = 24
+  const limit = 100
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 300)
+    return () => clearTimeout(timer)
+  }, [search])
 
   const fetchProducts = async () => {
     setLoading(true)
+    setError('')
     try {
       const params = new URLSearchParams()
       params.set('limit', String(limit))
@@ -54,15 +63,16 @@ export default function ShopPage() {
       params.set('sort', sort)
       params.set('order', order)
       if (activeCategory) params.set('category', activeCategory)
-      if (search) params.set('search', search)
+      if (debouncedSearch) params.set('search', debouncedSearch)
       if (moodFilter) params.set('mood', moodFilter)
 
       const data = await apiFetch<{ plants: Plant[]; pagination: { total: number; totalPages: number } }>(`/plants?${params}`)
       setAllPlants(data.plants)
       setTotal(data.pagination.total)
       setTotalPages(data.pagination.totalPages)
-    } catch (err) {
+    } catch (err: any) {
       console.error('Shop fetch error:', err)
+      setError(err.message || 'Failed to load products. Is the server running?')
     } finally {
       setLoading(false)
     }
@@ -70,13 +80,14 @@ export default function ShopPage() {
 
   useEffect(() => {
     fetchProducts()
-  }, [page, activeCategory, sort, order, moodFilter])
+  }, [page, activeCategory, sort, order, moodFilter, debouncedSearch])
 
   useEffect(() => {
     const category = searchParams.get('category') || ''
     const searchTerm = searchParams.get('search') || ''
     setActiveCategory(category)
     setSearch(searchTerm)
+    setDebouncedSearch(searchTerm)
     setPage(1)
   }, [searchParams])
 
@@ -90,6 +101,7 @@ export default function ShopPage() {
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault()
+    setDebouncedSearch(search)
     const params = new URLSearchParams()
     if (activeCategory) params.set('category', activeCategory)
     if (search) params.set('search', search)
@@ -97,22 +109,25 @@ export default function ShopPage() {
     setPage(1)
   }
 
-  const handleAddToCart = (plantId: number) => {
-    if (!isAuthenticated) {
-      navigate('/login', { state: { from: '/shop' } })
-      return
+  const handleAddToCart = async (plantId: number) => {
+    if (!isAuthenticated) { navigate('/login', { state: { from: '/shop' } }); return }
+    try {
+      await addToCart(plantId)
+      setAddedIds((prev) => new Set(prev).add(plantId))
+      setTimeout(() => setAddedIds((prev) => { const next = new Set(prev); next.delete(plantId); return next }), 1500)
+    } catch {
+      // error handled by CartContext
     }
-    addToCart(plantId)
   }
 
   const isBouquetOrGift = (p: Plant) =>
     p.category_slug === 'bouquets' || p.category_slug === 'gift-sets'
 
   return (
-    <>
+    <div className="shop-layout">
       <CustomCursor />
       <Navbar />
-      <main className="shop-page">
+      <main className="shop-page page-enter">
         <div className="shop-hero">
           <div className="section-tag">✦ Bloom & Roots</div>
           <h1 className="shop-title">Discover Our <span className="italic terra">Collection</span></h1>
@@ -198,7 +213,7 @@ export default function ShopPage() {
         </div>
 
         <div className="shop-results-info">
-          {search && <span>Search: "<strong>{search}</strong>" · </span>}
+          {debouncedSearch && <span>Search: "<strong>{debouncedSearch}</strong>" · </span>}
           <span>{total} product{total !== 1 ? 's' : ''} found</span>
         </div>
 
@@ -214,16 +229,22 @@ export default function ShopPage() {
               </div>
             ))}
           </div>
+        ) : error ? (
+          <div className="empty-state shop-empty">
+            <span className="empty-icon">⚠️</span>
+            <p>{error}</p>
+          </div>
         ) : allPlants.length === 0 ? (
           <div className="empty-state shop-empty">
             <span className="empty-icon">🔍</span>
             <p>No products found. Try a different category or search term.</p>
+            {activeCategory && <button className="btn btn-outline-sm" onClick={() => handleCategoryClick('')} style={{ marginTop: 16 }}>View All Products →</button>}
           </div>
         ) : (
           <>
             <div className="shop-grid">
               {allPlants.map((p) => (
-                <div key={p.id} className={`shop-card ${isBouquetOrGift(p) ? 'shop-card--floral' : ''}`}>
+                <div key={p.id} className={`shop-card${isBouquetOrGift(p) ? ' shop-card--floral' : ''}`}>
                   <div className="shop-card-bg">
                     <div className="shop-card-emoji">
                       {isBouquetOrGift(p) ? '💐' : '🌱'}
@@ -239,6 +260,12 @@ export default function ShopPage() {
                     {p.category_name && (
                       <span className="shop-card-category">{p.category_name}</span>
                     )}
+                    <div className="shop-card-stock">
+                      <div className={`shop-card-stock-bar${p.stock < 5 ? ' low' : ''}${p.stock === 0 ? ' empty' : ''}`} style={{ width: `${Math.min(100, (p.stock / 50) * 100)}%` }} />
+                      <span className="shop-card-stock-label">
+                        {p.stock === 0 ? 'Out of stock' : `${p.stock} in stock`}
+                      </span>
+                    </div>
                     {p.tags && p.tags.length > 0 && (
                       <div className="shop-card-tags">
                         {p.tags.slice(0, 3).map(t => (
@@ -251,11 +278,12 @@ export default function ShopPage() {
                         NPR {Number(p.price).toLocaleString()}
                       </span>
                       <button
-                        className="shop-card-add"
+                        className={`shop-card-add${addedIds.has(p.id) ? ' added' : ''}${p.stock === 0 ? ' disabled' : ''}`}
                         onClick={() => handleAddToCart(p.id)}
+                        disabled={p.stock === 0}
                         aria-label={`Add ${p.name} to cart`}
                       >
-                        + Add
+                        {p.stock === 0 ? 'Out' : addedIds.has(p.id) ? '✓' : '+ Add'}
                       </button>
                     </div>
                   </div>
@@ -287,6 +315,6 @@ export default function ShopPage() {
       </main>
       <Footer />
       <BackToTop />
-    </>
+    </div>
   )
 }

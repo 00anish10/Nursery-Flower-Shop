@@ -1,18 +1,23 @@
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react'
-import { apiFetch } from './useApi'
+import { apiFetch, ApiError } from './useApi'
 import type { User, AuthResponse } from './types'
+
+export type UserRole = 'customer' | 'admin' | 'super_admin'
 
 interface AuthContextType {
   user: User | null
   token: string | null
   isAuthenticated: boolean
   isAdmin: boolean
+  isSuperAdmin: boolean
+  role: UserRole | null
   loading: boolean
   error: string | null
   login: (email: string, password: string) => Promise<void>
   register: (name: string, email: string, password: string) => Promise<void>
   logout: () => void
   clearError: () => void
+  hasPermission: (roles: UserRole[]) => boolean
 }
 
 const AuthContext = createContext<AuthContextType | null>(null)
@@ -27,9 +32,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null)
 
   const isAuthenticated = !!token && !!user
-  const isAdmin = user?.role === 'admin'
+  const role = (user?.role as UserRole) || null
+  const isAdmin = role === 'admin' || role === 'super_admin'
+  const isSuperAdmin = role === 'super_admin'
 
-  // Verify token on mount by fetching /auth/me
+  const hasPermission = useCallback((roles: UserRole[]) => {
+    return role ? roles.includes(role) : false
+  }, [role])
+
+  // Verify token on mount — only clear on auth errors (401/403), not transient failures
   useEffect(() => {
     if (!token) return
     apiFetch<User>('/auth/me')
@@ -37,23 +48,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(u)
         localStorage.setItem('user', JSON.stringify(u))
       })
-      .catch(() => {
-        setToken(null)
-        setUser(null)
-        localStorage.removeItem('token')
-        localStorage.removeItem('user')
+      .catch((err) => {
+        if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+          setToken(null)
+          setUser(null)
+          localStorage.removeItem('token')
+          localStorage.removeItem('user')
+        }
       })
   }, [])
 
-  // Re-validate token when page gains focus (tab switch)
+  // Re-validate on focus — same logic
   useEffect(() => {
     if (!token) return
     const onFocus = () => {
-      apiFetch<User>('/auth/me').catch(() => {
-        setToken(null)
-        setUser(null)
-        localStorage.removeItem('token')
-        localStorage.removeItem('user')
+      apiFetch<User>('/auth/me').catch((err) => {
+        if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+          setToken(null)
+          setUser(null)
+          localStorage.removeItem('token')
+          localStorage.removeItem('user')
+        }
       })
     }
     window.addEventListener('focus', onFocus)
@@ -72,7 +87,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(res.user)
       localStorage.setItem('token', res.token)
       localStorage.setItem('user', JSON.stringify(res.user))
-      // Merge guest cart into user cart after login
       apiFetch('/cart/merge', { method: 'POST' }).catch(() => {})
     } catch (err: any) {
       setError(err.message)
@@ -113,8 +127,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider value={{
-      user, token, isAuthenticated, isAdmin, loading, error,
-      login, register, logout, clearError,
+      user, token, isAuthenticated, isAdmin, isSuperAdmin, role, loading, error,
+      login, register, logout, clearError, hasPermission,
     }}>
       {children}
     </AuthContext.Provider>

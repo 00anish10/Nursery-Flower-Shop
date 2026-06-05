@@ -12,9 +12,28 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700;1,900&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+    <script src="https://khalti.com/static/khalti-checkout.js"></script>
   </head>
   <body>
+    <div id="petals" aria-hidden="true"></div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      document.addEventListener('DOMContentLoaded', function () {
+        const container = document.getElementById('petals')
+        if (!container) return
+        const emojis = ['🌸','🌺','🌼','🍃','🌿','🍀','✿','❀']
+        for (let i = 0; i < 18; i++) {
+          const el = document.createElement('div')
+          el.className = 'petal'
+          el.textContent = emojis[Math.floor(Math.random() * emojis.length)]
+          el.style.left = Math.random() * 100 + '%'
+          el.style.fontSize = (12 + Math.random() * 16) + 'px'
+          el.style.animationDelay = (Math.random() * 8) + 's'
+          el.style.animationDuration = (8 + Math.random() * 8) + 's'
+          container.appendChild(el)
+        }
+      })
+    </script>
   </body>
 </html>

@@ -32,6 +32,15 @@ function getAuthHeaders(): Record<string, string> {
   return headers
 }
 
+export class ApiError extends Error {
+  status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+    this.name = 'ApiError'
+  }
+}
+
 export async function apiFetch<T>(
   endpoint: string,
   options: RequestInit = {}
@@ -40,9 +49,9 @@ export async function apiFetch<T>(
     ...options,
     headers: { ...getAuthHeaders(), ...options.headers },
   })
-  const data = await res.json()
+  const data = await res.json().catch(() => ({}))
   if (!res.ok) {
-    throw new Error(data.error || data.message || `Request failed (${res.status})`)
+    throw new ApiError(data.error || data.message || `Request failed (${res.status})`, res.status)
   }
   return data as T
 }

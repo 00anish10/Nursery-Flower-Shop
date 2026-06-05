@@ -9,8 +9,8 @@ const CARE_BARS = [
 export default function CareDNA() {
   return (
     <section id="care" className="section care-section reveal">
-      <div className="care-grid">
-        <div className="care-left">
+      <div className="care-grid reveal-stagger">
+        <div className="care-left reveal" style={{ '--i': 0 } as React.CSSProperties}>
           <div className="section-tag">✦ Understand your plant</div>
           <h2 className="section-title">
             Every plant's <span className="italic g500">Care DNA Profile</span>
@@ -37,7 +37,7 @@ export default function CareDNA() {
             ))}
           </div>
         </div>
-        <div className="care-right">
+        <div className="care-right reveal" style={{ '--i': 1 } as React.CSSProperties}>
           <div className="dna-container">
             <div className="care-ring ring-1" />
             <div className="care-ring ring-2" />

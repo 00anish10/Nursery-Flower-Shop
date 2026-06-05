@@ -38,7 +38,7 @@ export default function RegisterPage() {
   const displayError = localError || error
 
   return (
-    <div className="auth-page">
+    <div className="auth-page page-enter">
       <CustomCursor />
       <div className="auth-page-bg" />
       <div className="auth-page-card">

@@ -59,8 +59,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
         body: JSON.stringify({ plant_id: plantId, quantity }),
       })
       await refetch()
+      window.dispatchEvent(new CustomEvent('cart:item-added'))
     } catch (err: any) {
       setError(err.message)
+      throw err
     }
   }, [refetch])
 

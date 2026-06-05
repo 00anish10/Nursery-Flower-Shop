@@ -6,8 +6,8 @@ export default function ARVisualizer() {
 
   return (
     <section className="section ar-section reveal">
-      <div className="ar-grid">
-        <div className="ar-left">
+      <div className="ar-grid reveal-stagger">
+        <div className="ar-left reveal" style={{ '--i': 0 } as React.CSSProperties}>
           <div className="ar-badge">
             <span className="pulse-dot" />
             New Feature · Beta
@@ -34,7 +34,7 @@ export default function ARVisualizer() {
           </ul>
           <button className="btn btn-primary" onClick={handleTryAR}>Try AR Preview →</button>
         </div>
-        <div className="ar-right">
+        <div className="ar-right reveal" style={{ '--i': 1 } as React.CSSProperties}>
           <div className="phone-mockup">
             <div className="phone-screen">
               <div className="phone-notch" />

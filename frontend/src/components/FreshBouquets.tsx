@@ -1,6 +1,7 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useAuth } from '../hooks/AuthContext'
 import { useCart } from '../hooks/CartContext'
+import { useAuth } from '../hooks/AuthContext'
 import type { Plant } from '../hooks/types'
 
 interface FreshBouquetsProps {
@@ -10,12 +11,17 @@ interface FreshBouquetsProps {
 
 export default function FreshBouquets({ bouquets, loading }: FreshBouquetsProps) {
   const navigate = useNavigate()
-  const { isAuthenticated } = useAuth()
   const { addToCart } = useCart()
+  const { isAuthenticated } = useAuth()
+  const [addedIds, setAddedIds] = useState<Set<number>>(new Set())
 
-  const handleAdd = (plantId: number) => {
-    if (!isAuthenticated) { navigate('/login', { state: { from: '/bouquets' } }); return }
-    addToCart(plantId)
+  const handleAdd = async (plantId: number) => {
+    if (!isAuthenticated) { navigate('/login', { state: { from: '/' } }); return }
+    try {
+      await addToCart(plantId)
+      setAddedIds((prev) => new Set(prev).add(plantId))
+      setTimeout(() => setAddedIds((prev) => { const next = new Set(prev); next.delete(plantId); return next }), 1500)
+    } catch {}
   }
 
   if (loading) {
@@ -49,9 +55,9 @@ export default function FreshBouquets({ bouquets, loading }: FreshBouquetsProps)
           View All {total} →
         </button>
       </div>
-      <div className="bouquets-grid">
-        {displayBouquets.map((b) => (
-          <div key={b.id} className="bouquet-card" tabIndex={0} role="article" aria-label={b.name}>
+      <div className="bouquets-grid reveal-stagger">
+        {displayBouquets.map((b, i) => (
+          <div key={b.id} className="bouquet-card reveal" style={{ '--i': i } as React.CSSProperties} tabIndex={0} role="article" aria-label={b.name}>
             <div className="bouquet-card-bg">
               <div className="bouquet-emoji">💐</div>
               <div className="bouquet-badge">{b.tags?.find((t) => ['Same-Day Delivery', 'Best Seller', 'Premium'].includes(t)) || 'Fresh'}</div>
@@ -66,7 +72,7 @@ export default function FreshBouquets({ bouquets, loading }: FreshBouquetsProps)
               </div>
               <div className="bouquet-footer">
                 <span className="bouquet-price">NPR {b.price?.toLocaleString()}</span>
-                <button className="bouquet-add" onClick={() => handleAdd(b.id)} aria-label={`Add ${b.name} to cart`}>+</button>
+                <button className={`bouquet-add${addedIds.has(b.id) ? ' added' : ''}`} onClick={() => handleAdd(b.id)} aria-label={`Add ${b.name} to cart`}>{addedIds.has(b.id) ? '✓' : '+'}</button>
               </div>
             </div>
           </div>

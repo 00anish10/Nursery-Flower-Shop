@@ -25,14 +25,14 @@ export default function ShopByMood({ moodCounts }: ShopByMoodProps) {
       <p className="section-subtitle">
         Not sure what you're looking for? Choose how you want to feel.
       </p>
-      <div className="mood-grid">
-        {MOOD_DEFS.map((mood) => {
+      <div className="mood-grid reveal-stagger">
+        {MOOD_DEFS.map((mood, i) => {
           const count = moodCounts[mood.key] || 0
           return (
             <div
               key={mood.key}
-              className="mood-card"
-              style={{ background: mood.bg, color: mood.color }}
+              className="mood-card reveal-scale"
+              style={{ '--i': i, background: mood.bg, color: mood.color } as React.CSSProperties}
               tabIndex={0}
               role="button"
               aria-label={`${mood.name}: ${count} plants`}

@@ -92,11 +92,12 @@ export default function Workshops({ workshops, loading }: WorkshopsProps) {
         </div>
         <button className="btn btn-outline-light" onClick={() => navigate('/workshops')}>All Events →</button>
       </div>
-      <div className="events-grid">
-        {workshops.map((ev) => (
+      <div className="events-grid reveal-stagger">
+        {workshops.map((ev, i) => (
           <div
             key={ev.id}
-            className="event-card"
+            className="event-card reveal-scale"
+            style={{ '--i': i } as React.CSSProperties}
             tabIndex={0}
             role="article"
             aria-label={`${ev.status}: ${ev.title}`}
